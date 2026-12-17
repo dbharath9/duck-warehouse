@@ -1,0 +1,6 @@
+target/
+web/
+.git/
+.idea/
+.vscode/
+*.md

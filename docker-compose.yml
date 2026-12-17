@@ -1,0 +1,51 @@
+# One command starts everything: docker compose up --build
+#   UI       http://localhost:5173
+#   API      http://localhost:8080/api/ducks   (Swagger UI: /swagger-ui.html)
+#   MySQL    localhost:3306 (database duckstore)
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: duckstore
+      MYSQL_USER: ${DB_USER:-duck}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-duck}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpass}
+    ports:
+      - "3306:3306"
+    volumes:
+      - duckdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  app:
+    build: .
+    environment:
+      DB_HOST: db
+      DB_USER: ${DB_USER:-duck}
+      DB_PASSWORD: ${DB_PASSWORD:-duck}
+      # demo ducks are loaded on first start; drop classpath:db/demo for an empty warehouse
+      FLYWAY_LOCATIONS: classpath:db/migration/warehouse,classpath:db/demo
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  web:
+    build: ./web
+    ports:
+      - "5173:80"
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  duckdata:
