@@ -13,6 +13,8 @@ spring:
     deserialization:
       # rejects fields that may not be sent, e.g. color or size when editing a duck
       fail-on-unknown-properties: true
+      # rejects 1.5 (or 2.0) where a whole number is expected, e.g. quantity, instead of silently truncating it
+      accept-float-as-int: false
 
 server:
   port: ${PORT:8080}
