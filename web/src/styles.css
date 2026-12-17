@@ -1,0 +1,34 @@
+:root {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: #1f2933;
+  background: #f7f8fa;
+}
+body { margin: 0; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 24px; }
+h1 { margin: 0 0 16px; font-size: 28px; }
+h2 { margin: 0 0 16px; font-size: 20px; }
+
+.toolbar { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.notice { color: #2f6f3e; }
+.error, .field-error { color: #b42318; }
+.field-error { font-size: 13px; }
+.hint, .empty { color: #616e7c; }
+
+table { width: 100%; border-collapse: collapse; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 8%); }
+th, td { padding: 10px 14px; border-bottom: 1px solid #e4e7eb; text-align: left; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: #52606d; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid #cbd2d9; background: #fff; cursor: pointer; }
+button:disabled { opacity: 0.6; cursor: default; }
+button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+button.danger { background: #b42318; border-color: #b42318; color: #fff; }
+button.link { border: none; background: none; padding: 0; color: #2563eb; text-transform: inherit; letter-spacing: inherit; }
+button.link.danger { color: #b42318; }
+
+.backdrop { position: fixed; inset: 0; background: rgb(15 23 42 / 45%); display: grid; place-items: center; }
+.modal { background: #fff; border-radius: 10px; padding: 24px; width: min(420px, 92vw); box-shadow: 0 10px 30px rgb(0 0 0 / 20%); }
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.field label { font-size: 14px; font-weight: 600; }
+.field input, .field select { font: inherit; padding: 8px; border: 1px solid #cbd2d9; border-radius: 6px; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
