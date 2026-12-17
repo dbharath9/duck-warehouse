@@ -72,4 +72,13 @@
           AND deleted = FALSE
     </update>
 
+    <!-- Logical delete; bumping version makes any in-flight edit of this duck fail. -->
+    <update id="softDelete">
+        UPDATE ducks
+        SET deleted = TRUE,
+            version = version + 1
+        WHERE id = #{id}
+          AND deleted = FALSE
+    </update>
+
 </mapper>

@@ -36,4 +36,7 @@ public interface DuckMapper {
                                @Param("price") BigDecimal price,
                                @Param("quantity") int quantity,
                                @Param("expectedVersion") int expectedVersion);
+
+    /** Logical delete. Returns 1 if deleted now, 0 if already deleted or missing. */
+    int softDelete(@Param("id") int id);
 }

@@ -65,6 +65,9 @@ class DuckMapperIT extends MySqlIntegrationTest {
     void listsActiveDucksSortedByQuantityBothWays() {
         mapper.upsertAdd(add(Color.RED, Size.LARGE, "1.00", 30));
         mapper.upsertAdd(add(Color.GREEN, Size.LARGE, "1.00", 10));
+        AddDuckCommand gone = add(Color.BLACK, Size.LARGE, "1.00", 20);
+        mapper.upsertAdd(gone);
+        mapper.softDelete(gone.getId());
 
         assertThat(mapper.findActive(SortDirection.ASC)).extracting(Duck::quantity).containsExactly(10, 30);
         assertThat(mapper.findActive(SortDirection.DESC)).extracting(Duck::quantity).containsExactly(30, 10);
@@ -92,6 +95,22 @@ class DuckMapperIT extends MySqlIntegrationTest {
 
         assertThatThrownBy(() -> mapper.updatePriceAndQuantity(other.getId(), new BigDecimal("5.00"), 1, 0))
                 .isInstanceOf(DuplicateKeyException.class);
+    }
+
+    @Test
+    void softDeleteHidesDuckKeepsRowAndAllowsReAdd() {
+        AddDuckCommand cmd = add(Color.BLACK, Size.SMALL, "3.00", 4);
+        mapper.upsertAdd(cmd);
+
+        assertThat(mapper.softDelete(cmd.getId())).isEqualTo(1);
+        assertThat(mapper.softDelete(cmd.getId())).isZero();                 // already deleted
+        assertThat(mapper.findActiveById(cmd.getId())).isEmpty();
+        assertThat(mapper.findById(cmd.getId())).get().extracting(Duck::deleted).isEqualTo(true);
+        assertThat(mapper.updatePriceAndQuantity(cmd.getId(), new BigDecimal("3.00"), 1, 1)).isZero();
+
+        AddDuckCommand again = add(Color.BLACK, Size.SMALL, "3.00", 2);
+        assertThat(mapper.upsertAdd(again)).isEqualTo(DuckMapper.INSERTED);
+        assertThat(again.getId()).isNotEqualTo(cmd.getId());
     }
 
     @Test

@@ -71,6 +71,14 @@ public class DuckService {
         return get(id);
     }
 
+    /** Logical delete. Deleting an already deleted duck succeeds (idempotent); an unknown id is 404. */
+    @Transactional
+    public void delete(int id) {
+        if (mapper.softDelete(id) == 0 && mapper.findById(id).isEmpty()) {
+            throw notFound(id);
+        }
+    }
+
     /** A deadlock victim's statement is rolled back by InnoDB, so one retry cannot double-count. */
     private int upsertWithDeadlockRetry(AddDuckCommand cmd) {
         try {

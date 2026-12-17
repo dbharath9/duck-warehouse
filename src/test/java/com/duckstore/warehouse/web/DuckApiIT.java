@@ -20,6 +20,7 @@ import java.util.concurrent.Future;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -59,9 +60,11 @@ class DuckApiIT extends MySqlIntegrationTest {
     }
 
     @Test
-    void listIsSortedByQuantity() throws Exception {
+    void listIsSortedByQuantityAndHidesDeleted() throws Exception {
         addDuck("Red", "Large", "1", 30);
         addDuck("Green", "Large", "1", 10);
+        int gone = idOf(addDuck("Black", "Large", "1", 20));
+        mvc.perform(delete("/api/ducks/{id}", gone)).andExpect(status().isNoContent());
 
         mvc.perform(get("/api/ducks"))
                 .andExpect(status().isOk())
@@ -109,6 +112,19 @@ class DuckApiIT extends MySqlIntegrationTest {
                         .content("{\"price\":5,\"version\":0}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail", containsString("already has price 5")));
+    }
+
+    @Test
+    void deletedDuckIsGoneButDeleteIsIdempotent() throws Exception {
+        int id = idOf(addDuck("Black", "Small", "3", 4));
+
+        mvc.perform(delete("/api/ducks/{id}", id)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/ducks/{id}", id)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/ducks/{id}", id)).andExpect(status().isNotFound());
+        mvc.perform(patch("/api/ducks/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"quantity\":1,\"version\":1}")).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/ducks/{id}", 999_999)).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT deleted FROM ducks WHERE id = ?", Boolean.class, id)).isTrue();
     }
 
     @Test
