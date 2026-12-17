@@ -24,6 +24,9 @@ public record Destination(String code) {
             throw new IllegalArgumentException("country is required");
         }
         String key = country.trim().replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);
-        return ALIASES.getOrDefault(key, new Destination(key));
+        // Dots are ignored for matching, so "U.S.A." and "u.s." are the USA. An unmatched name keeps
+        // its dots, so input made only of dots ("..") stays a non-empty "other" destination.
+        String aliasKey = key.replace(".", "").trim();
+        return ALIASES.getOrDefault(aliasKey, new Destination(key));
     }
 }
