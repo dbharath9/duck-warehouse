@@ -21,6 +21,13 @@
         </constructor>
     </resultMap>
 
+    <resultMap id="lotMap" type="com.duckstore.warehouse.api.StockLot">
+        <constructor>
+            <arg column="price"    javaType="java.math.BigDecimal"/>
+            <arg column="quantity" javaType="_int"/>
+        </constructor>
+    </resultMap>
+
     <!-- Add-or-merge in one atomic statement; the unique key uq_ducks_active decides.
          Returns 1 (inserted) or 2 (merged) when the JDBC URL has useAffectedRows=true.
          id = LAST_INSERT_ID(id) makes the merged row's id come back through useGeneratedKeys.
@@ -80,5 +87,16 @@
         WHERE id = #{id}
           AND deleted = FALSE
     </update>
+
+    <!-- One row per active price for the color + size (guaranteed by uq_ducks_active). -->
+    <select id="findActiveLots" resultMap="lotMap">
+        SELECT price, quantity
+        FROM ducks
+        WHERE color = #{color}
+          AND size = #{size}
+          AND deleted = FALSE
+          AND quantity > 0
+        ORDER BY price ASC
+    </select>
 
 </mapper>

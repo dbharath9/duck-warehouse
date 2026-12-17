@@ -3,6 +3,7 @@ package com.duckstore.warehouse.persistence;
 import com.duckstore.support.MySqlIntegrationTest;
 import com.duckstore.warehouse.api.Color;
 import com.duckstore.warehouse.api.Size;
+import com.duckstore.warehouse.api.StockLot;
 import com.duckstore.warehouse.domain.Duck;
 import com.duckstore.warehouse.domain.SortDirection;
 import org.junit.jupiter.api.Test;
@@ -111,6 +112,23 @@ class DuckMapperIT extends MySqlIntegrationTest {
         AddDuckCommand again = add(Color.BLACK, Size.SMALL, "3.00", 2);
         assertThat(mapper.upsertAdd(again)).isEqualTo(DuckMapper.INSERTED);
         assertThat(again.getId()).isNotEqualTo(cmd.getId());
+    }
+
+    @Test
+    void lotsAreActiveInStockAndCheapestFirst() {
+        mapper.upsertAdd(add(Color.RED, Size.LARGE, "12.50", 900));
+        mapper.upsertAdd(add(Color.RED, Size.LARGE, "10.00", 400));
+        AddDuckCommand empty = add(Color.RED, Size.LARGE, "9.00", 1);
+        mapper.upsertAdd(empty);
+        mapper.updatePriceAndQuantity(empty.getId(), new BigDecimal("9.00"), 0, 0);
+        AddDuckCommand deleted = add(Color.RED, Size.LARGE, "8.00", 50);
+        mapper.upsertAdd(deleted);
+        mapper.softDelete(deleted.getId());
+        mapper.upsertAdd(add(Color.RED, Size.MEDIUM, "1.00", 50));            // other size
+
+        assertThat(mapper.findActiveLots(Color.RED, Size.LARGE)).containsExactly(
+                new StockLot(new BigDecimal("10.00"), 400),
+                new StockLot(new BigDecimal("12.50"), 900));
     }
 
     @Test

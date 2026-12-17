@@ -1,5 +1,8 @@
 package com.duckstore.warehouse.persistence;
 
+import com.duckstore.warehouse.api.Color;
+import com.duckstore.warehouse.api.Size;
+import com.duckstore.warehouse.api.StockLot;
 import com.duckstore.warehouse.domain.Duck;
 import com.duckstore.warehouse.domain.SortDirection;
 import org.apache.ibatis.annotations.Mapper;
@@ -39,4 +42,7 @@ public interface DuckMapper {
 
     /** Logical delete. Returns 1 if deleted now, 0 if already deleted or missing. */
     int softDelete(@Param("id") int id);
+
+    /** Active lots with stock for one color + size, cheapest first. */
+    List<StockLot> findActiveLots(@Param("color") Color color, @Param("size") Size size);
 }
