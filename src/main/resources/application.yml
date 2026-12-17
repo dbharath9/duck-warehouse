@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: duck-store
+  datasource:
+    # useAffectedRows=true: INSERT ... ON DUPLICATE KEY UPDATE returns 1 (insert) or 2 (merge)
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:duckstore}?serverTimezone=UTC&useAffectedRows=true
+    username: ${DB_USER:duck}
+    password: ${DB_PASSWORD:duck}
+  flyway:
+    # docker-compose adds classpath:db/demo to load demo ducks
+    locations: ${FLYWAY_LOCATIONS:classpath:db/migration/warehouse}
+  jackson:
+    deserialization:
+      # rejects fields that may not be sent, e.g. color or size when editing a duck
+      fail-on-unknown-properties: true
+
+server:
+  port: ${PORT:8080}
+
+mybatis:
+  mapper-locations: classpath:mappers/*.xml
+  type-handlers-package: com.duckstore.warehouse.persistence.typehandler
+  configuration:
+    map-underscore-to-camel-case: true
+    default-statement-timeout: 5
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

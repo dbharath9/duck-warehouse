@@ -1,0 +1,16 @@
+# Build output
+target/
+web/node_modules/
+web/dist/
+*.tsbuildinfo
+
+# Local configuration and secrets
+.env
+*.local
+
+# IDE and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
