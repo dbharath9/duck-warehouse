@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duckstore.warehouse.persistence.DuckMapper">
+
+    <sql id="duckColumns">
+        id, color, size, price, quantity, deleted, version, created_at, updated_at
+    </sql>
+
+    <resultMap id="duckMap" type="com.duckstore.warehouse.domain.Duck">
+        <constructor>
+            <idArg column="id"         javaType="java.lang.Integer"/>
+            <arg   column="color"      javaType="com.duckstore.warehouse.api.Color"/>
+            <arg   column="size"       javaType="com.duckstore.warehouse.api.Size"/>
+            <arg   column="price"      javaType="java.math.BigDecimal"/>
+            <arg   column="quantity"   javaType="_int"/>
+            <arg   column="deleted"    javaType="_boolean"/>
+            <arg   column="version"    javaType="_int"/>
+            <arg   column="created_at" javaType="java.time.LocalDateTime"/>
+            <arg   column="updated_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <!-- Add-or-merge in one atomic statement; the unique key uq_ducks_active decides.
+         Returns 1 (inserted) or 2 (merged) when the JDBC URL has useAffectedRows=true.
+         id = LAST_INSERT_ID(id) makes the merged row's id come back through useGeneratedKeys.
+         The row alias (AS incoming) replaces VALUES(), deprecated since MySQL 8.0.20. -->
+    <insert id="upsertAdd" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO ducks (color, size, price, quantity)
+        VALUES (#{color}, #{size}, #{price}, #{quantity}) AS incoming
+        ON DUPLICATE KEY UPDATE
+            quantity = ducks.quantity + incoming.quantity,
+            version  = ducks.version + 1,
+            id       = LAST_INSERT_ID(ducks.id)
+    </insert>
+
+    <select id="findActiveById" resultMap="duckMap">
+        SELECT <include refid="duckColumns"/>
+        FROM ducks
+        WHERE id = #{id} AND deleted = FALSE
+    </select>
+
+</mapper>
