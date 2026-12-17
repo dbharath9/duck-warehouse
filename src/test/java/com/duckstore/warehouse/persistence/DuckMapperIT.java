@@ -8,6 +8,7 @@ import com.duckstore.warehouse.domain.SortDirection;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DuplicateKeyException;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -67,6 +68,30 @@ class DuckMapperIT extends MySqlIntegrationTest {
 
         assertThat(mapper.findActive(SortDirection.ASC)).extracting(Duck::quantity).containsExactly(10, 30);
         assertThat(mapper.findActive(SortDirection.DESC)).extracting(Duck::quantity).containsExactly(30, 10);
+    }
+
+    @Test
+    void editSucceedsWithCurrentVersionAndFailsWhenStale() {
+        AddDuckCommand cmd = add(Color.GREEN, Size.MEDIUM, "8.75", 100);
+        mapper.upsertAdd(cmd);
+
+        assertThat(mapper.updatePriceAndQuantity(cmd.getId(), new BigDecimal("9.00"), 80, 0)).isEqualTo(1);
+        assertThat(mapper.updatePriceAndQuantity(cmd.getId(), new BigDecimal("9.50"), 70, 0)).isZero();
+
+        Duck duck = mapper.findById(cmd.getId()).orElseThrow();
+        assertThat(duck.price()).isEqualByComparingTo("9.00");
+        assertThat(duck.quantity()).isEqualTo(80);
+        assertThat(duck.version()).isEqualTo(1);
+    }
+
+    @Test
+    void editIntoAnotherActiveDucksPriceViolatesTheUniqueKey() {
+        mapper.upsertAdd(add(Color.RED, Size.SMALL, "5.00", 1));
+        AddDuckCommand other = add(Color.RED, Size.SMALL, "6.00", 1);
+        mapper.upsertAdd(other);
+
+        assertThatThrownBy(() -> mapper.updatePriceAndQuantity(other.getId(), new BigDecimal("5.00"), 1, 0))
+                .isInstanceOf(DuplicateKeyException.class);
     }
 
     @Test

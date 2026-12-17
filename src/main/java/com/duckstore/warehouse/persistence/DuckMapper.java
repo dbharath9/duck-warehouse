@@ -5,6 +5,7 @@ import com.duckstore.warehouse.domain.SortDirection;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,5 +26,14 @@ public interface DuckMapper {
 
     Optional<Duck> findActiveById(@Param("id") int id);
 
+    /** Includes deleted rows; used to tell 404 from 409 after a 0-row update. */
+    Optional<Duck> findById(@Param("id") int id);
+
     List<Duck> findActive(@Param("direction") SortDirection direction);
+
+    /** Versioned edit. Returns 1 on success, 0 if the row is missing, deleted or the version is stale. */
+    int updatePriceAndQuantity(@Param("id") int id,
+                               @Param("price") BigDecimal price,
+                               @Param("quantity") int quantity,
+                               @Param("expectedVersion") int expectedVersion);
 }

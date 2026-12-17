@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -72,6 +73,45 @@ class DuckApiIT extends MySqlIntegrationTest {
     }
 
     @Test
+    void editChangesPriceAndQuantityOnly() throws Exception {
+        int id = idOf(addDuck("Green", "Medium", "8.75", 100));
+
+        mvc.perform(patch("/api/ducks/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"price\":9.5,\"quantity\":80,\"version\":0}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.price").value(9.5))
+                .andExpect(jsonPath("$.quantity").value(80))
+                .andExpect(jsonPath("$.version").value(1));
+
+        mvc.perform(patch("/api/ducks/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"color\":\"Red\",\"quantity\":1,\"version\":1}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Malformed request"));
+    }
+
+    @Test
+    void staleEditIsAConflict() throws Exception {
+        int id = idOf(addDuck("Green", "Medium", "8.75", 100));
+        addDuck("Green", "Medium", "8.75", 1);    // merge bumps the version to 1
+
+        mvc.perform(patch("/api/ducks/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":50,\"version\":0}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("changed by someone else")));
+    }
+
+    @Test
+    void editIntoAnExistingDuckIsAConflict() throws Exception {
+        addDuck("Red", "Small", "5.00", 1);
+        int other = idOf(addDuck("Red", "Small", "6.00", 1));
+
+        mvc.perform(patch("/api/ducks/{id}", other).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"price\":5,\"version\":0}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("already has price 5")));
+    }
+
+    @Test
     void invalidInputIsRejectedWithProblemDetails() throws Exception {
         addDuck("Purple", "Large", "1", 1).andExpect(status().isBadRequest());
         addDuck("Red", "Huge", "1", 1).andExpect(status().isBadRequest());
@@ -83,6 +123,8 @@ class DuckApiIT extends MySqlIntegrationTest {
         addDuck("Red", "Large", "1", 0).andExpect(status().isBadRequest());
         addDuck("Red", "Large", "1", -5).andExpect(status().isBadRequest());
         mvc.perform(post("/api/ducks").contentType(MediaType.APPLICATION_JSON).content("{not json"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/ducks/1").contentType(MediaType.APPLICATION_JSON).content("{\"version\":0}"))
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/ducks/abc")).andExpect(status().isBadRequest());
     }

@@ -40,6 +40,12 @@
         WHERE id = #{id} AND deleted = FALSE
     </select>
 
+    <select id="findById" resultMap="duckMap">
+        SELECT <include refid="duckColumns"/>
+        FROM ducks
+        WHERE id = #{id}
+    </select>
+
     <!-- Direction is chosen with <choose>, never ${} substitution, so no SQL injection. -->
     <select id="findActive" resultMap="duckMap">
         SELECT <include refid="duckColumns"/>
@@ -54,5 +60,16 @@
             </otherwise>
         </choose>
     </select>
+
+    <!-- Optimistic locking: succeeds only if nobody changed the row since it was read. -->
+    <update id="updatePriceAndQuantity">
+        UPDATE ducks
+        SET price = #{price},
+            quantity = #{quantity},
+            version = version + 1
+        WHERE id = #{id}
+          AND version = #{expectedVersion}
+          AND deleted = FALSE
+    </update>
 
 </mapper>

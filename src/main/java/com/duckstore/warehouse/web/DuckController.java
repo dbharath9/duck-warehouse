@@ -6,6 +6,7 @@ import com.duckstore.warehouse.domain.SortDirection;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -53,5 +54,10 @@ public class DuckController {
         var location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(result.duck().id()).toUri();
         return ResponseEntity.created(location).body(body);
+    }
+
+    @PatchMapping("/{id}")
+    public DuckResponse update(@PathVariable int id, @Valid @RequestBody UpdateDuckRequest request) {
+        return DuckResponse.from(service.update(id, request.price(), request.quantity(), request.version()));
     }
 }
