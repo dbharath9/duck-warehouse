@@ -39,6 +39,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
     }
 
+    @ExceptionHandler(BusinessRuleException.class)
+    ProblemDetail businessRule(BusinessRuleException ex) {
+        ProblemDetail pd = problem(HttpStatus.UNPROCESSABLE_CONTENT, "Cannot fulfil request", ex.getMessage());
+        ex.details().forEach(pd::setProperty);
+        return pd;
+    }
+
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     ProblemDetail typeMismatch(MethodArgumentTypeMismatchException ex) {
         return problem(HttpStatus.BAD_REQUEST, "Invalid parameter",
