@@ -40,4 +40,19 @@
         WHERE id = #{id} AND deleted = FALSE
     </select>
 
+    <!-- Direction is chosen with <choose>, never ${} substitution, so no SQL injection. -->
+    <select id="findActive" resultMap="duckMap">
+        SELECT <include refid="duckColumns"/>
+        FROM ducks
+        WHERE deleted = FALSE
+        <choose>
+            <when test="direction == @com.duckstore.warehouse.domain.SortDirection@DESC">
+                ORDER BY quantity DESC, id DESC
+            </when>
+            <otherwise>
+                ORDER BY quantity ASC, id ASC
+            </otherwise>
+        </choose>
+    </select>
+
 </mapper>

@@ -9,7 +9,18 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -47,6 +58,20 @@ class DuckApiIT extends MySqlIntegrationTest {
     }
 
     @Test
+    void listIsSortedByQuantity() throws Exception {
+        addDuck("Red", "Large", "1", 30);
+        addDuck("Green", "Large", "1", 10);
+
+        mvc.perform(get("/api/ducks"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].quantity").value(10))
+                .andExpect(jsonPath("$[1].quantity").value(30));
+        mvc.perform(get("/api/ducks?order=desc")).andExpect(jsonPath("$[0].quantity").value(30));
+        mvc.perform(get("/api/ducks?order=sideways")).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void invalidInputIsRejectedWithProblemDetails() throws Exception {
         addDuck("Purple", "Large", "1", 1).andExpect(status().isBadRequest());
         addDuck("Red", "Huge", "1", 1).andExpect(status().isBadRequest());
@@ -59,6 +84,7 @@ class DuckApiIT extends MySqlIntegrationTest {
         addDuck("Red", "Large", "1", -5).andExpect(status().isBadRequest());
         mvc.perform(post("/api/ducks").contentType(MediaType.APPLICATION_JSON).content("{not json"))
                 .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/ducks/abc")).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -66,5 +92,32 @@ class DuckApiIT extends MySqlIntegrationTest {
         addDuck("red", "xlarge", "1", 1).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.duck.color").value("Red"))
                 .andExpect(jsonPath("$.duck.size").value("XLarge"));
+    }
+
+    @Test
+    void concurrentAddRequestsKeepOneDuck() throws Exception {
+        int requests = 40;
+        ExecutorService pool = Executors.newFixedThreadPool(16);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Integer>> statuses = new ArrayList<>();
+        for (int i = 0; i < requests; i++) {
+            Callable<Integer> call = () -> {
+                start.await();
+                return addDuck("Yellow", "Small", "3.20", 5).andReturn().getResponse().getStatus();
+            };
+            statuses.add(pool.submit(call));
+        }
+        start.countDown();
+        List<Integer> codes = new ArrayList<>();
+        for (Future<Integer> s : statuses) {
+            codes.add(s.get());
+        }
+        pool.shutdown();
+
+        assertThat(codes).containsOnly(200, 201);
+        assertThat(codes).filteredOn(c -> c == 201).hasSize(1);
+        mvc.perform(get("/api/ducks"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].quantity").value(requests * 5));
     }
 }

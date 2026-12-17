@@ -4,11 +4,18 @@ import com.duckstore.support.MySqlIntegrationTest;
 import com.duckstore.warehouse.api.Color;
 import com.duckstore.warehouse.api.Size;
 import com.duckstore.warehouse.domain.Duck;
+import com.duckstore.warehouse.domain.SortDirection;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -40,10 +47,26 @@ class DuckMapperIT extends MySqlIntegrationTest {
     }
 
     @Test
+    void differentPriceCreatesSeparateDuck() {
+        mapper.upsertAdd(add(Color.RED, Size.LARGE, "10.00", 1));
+        assertThat(mapper.upsertAdd(add(Color.RED, Size.LARGE, "12.50", 1))).isEqualTo(DuckMapper.INSERTED);
+        assertThat(mapper.findActive(SortDirection.ASC)).hasSize(2);
+    }
+
+    @Test
     void storesEnumLabelsAsInTheBrief() {
         mapper.upsertAdd(add(Color.YELLOW, Size.XSMALL, "1.00", 1));
         String stored = jdbc.queryForObject("SELECT CONCAT(color, '/', size) FROM ducks", String.class);
         assertThat(stored).isEqualTo("Yellow/XSmall");
+    }
+
+    @Test
+    void listsActiveDucksSortedByQuantityBothWays() {
+        mapper.upsertAdd(add(Color.RED, Size.LARGE, "1.00", 30));
+        mapper.upsertAdd(add(Color.GREEN, Size.LARGE, "1.00", 10));
+
+        assertThat(mapper.findActive(SortDirection.ASC)).extracting(Duck::quantity).containsExactly(10, 30);
+        assertThat(mapper.findActive(SortDirection.DESC)).extracting(Duck::quantity).containsExactly(30, 10);
     }
 
     @Test
@@ -53,5 +76,32 @@ class DuckMapperIT extends MySqlIntegrationTest {
         assertThatThrownBy(() -> mapper.upsertAdd(add(Color.RED, Size.LARGE, "0.00", 1)))
                 .isInstanceOf(DataAccessException.class)
                 .hasMessageContaining("ck_ducks_price");
+    }
+
+    @Test
+    void concurrentAddsOfSameDuckMergeIntoOneRow() throws Exception {
+        int threads = 50;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Integer>> results = new ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            results.add(pool.submit(() -> {
+                start.await();
+                return mapper.upsertAdd(add(Color.YELLOW, Size.MEDIUM, "4.20", 3));
+            }));
+        }
+        start.countDown();
+        int inserted = 0;
+        for (Future<Integer> result : results) {
+            if (result.get() == DuckMapper.INSERTED) {
+                inserted++;
+            }
+        }
+        pool.shutdown();
+
+        List<Duck> ducks = mapper.findActive(SortDirection.ASC);
+        assertThat(ducks).hasSize(1);
+        assertThat(ducks.getFirst().quantity()).isEqualTo(threads * 3);
+        assertThat(inserted).isEqualTo(1);
     }
 }

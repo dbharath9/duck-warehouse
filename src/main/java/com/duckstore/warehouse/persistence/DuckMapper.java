@@ -1,9 +1,11 @@
 package com.duckstore.warehouse.persistence;
 
 import com.duckstore.warehouse.domain.Duck;
+import com.duckstore.warehouse.domain.SortDirection;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 /** All SQL for the ducks table. Statements live in resources/mappers/DuckMapper.xml. */
@@ -22,4 +24,6 @@ public interface DuckMapper {
     int upsertAdd(AddDuckCommand cmd);
 
     Optional<Duck> findActiveById(@Param("id") int id);
+
+    List<Duck> findActive(@Param("direction") SortDirection direction);
 }
